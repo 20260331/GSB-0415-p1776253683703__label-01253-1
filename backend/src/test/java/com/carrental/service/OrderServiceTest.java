@@ -103,7 +103,6 @@ public class OrderServiceTest {
     void testCreateOrder_InvalidTimeRange() {
         // 准备测试数据
         testOrder.setStartTime(new Date(System.currentTimeMillis() - 86400000)); // 昨天
-        when(vehicleMapper.selectById(1L)).thenReturn(testVehicle);
 
         // 执行测试并验证异常
         assertThrows(Exception.class, () -> {

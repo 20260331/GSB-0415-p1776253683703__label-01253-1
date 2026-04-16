@@ -7,6 +7,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.carrental.common.BusinessException;
+import com.carrental.common.OrderStateMachine;
+import com.carrental.common.OrderStateMachine.OrderEvent;
+import com.carrental.common.OrderStateMachine.StateTransitionContext;
+import com.carrental.common.OrderStateMachine.StateTransitionResult;
 import com.carrental.entity.Payment;
 import com.carrental.entity.RentalOrder;
 import com.carrental.entity.Vehicle;
@@ -148,26 +152,35 @@ public class OrderServiceImpl implements OrderService {
         if (order == null) {
             throw new BusinessException("订单不存在");
         }
-        if (order.getStatus() != 0) {
-            throw new BusinessException("订单状态不正确，无法支付");
+
+        // 使用状态机执行支付成功事件
+        StateTransitionContext context = new StateTransitionContext(order, OrderEvent.PAY_SUCCESS, "SYSTEM");
+        StateTransitionResult result = OrderStateMachine.transition(context);
+
+        if (!result.isSuccess()) {
+            throw new BusinessException(result.getMessage());
         }
 
-        // 创建支付记录
-        Payment payment = new Payment();
-        payment.setOrderId(orderId);
-        payment.setPaymentNo("PAY" + IdUtil.getSnowflakeNextIdStr());
-        payment.setAmount(order.getTotalAmount());
-        payment.setPaymentMethod(paymentMethod);
-        payment.setStatus(1); // 已支付
-        payment.setPaymentTime(new Date());
-        paymentMapper.insert(payment);
+        // 只有状态真正发生变化时才创建支付记录并更新订单
+        if (result.getOldStatus() != result.getNewStatus()) {
+            // 创建支付记录
+            Payment payment = new Payment();
+            payment.setOrderId(orderId);
+            payment.setPaymentNo("PAY" + IdUtil.getSnowflakeNextIdStr());
+            payment.setAmount(order.getTotalAmount());
+            payment.setPaymentMethod(paymentMethod);
+            payment.setStatus(1); // 已支付
+            payment.setPaymentTime(new Date());
+            paymentMapper.insert(payment);
 
-        // 更新订单状态为已支付/待审核，需要管理员审核后才能进入租赁中状态
-        order.setStatus(1); // 已支付/待审核
-        orderMapper.updateById(order);
+            // 更新订单状态
+            orderMapper.updateById(order);
 
-        log.info("订单支付成功，等待管理员审核: orderId={}, paymentNo={}, amount={}",
-                orderId, payment.getPaymentNo(), payment.getAmount());
+            log.info("订单支付成功，等待管理员审核: orderId={}, paymentNo={}, amount={}",
+                    orderId, payment.getPaymentNo(), payment.getAmount());
+        } else {
+            log.info("订单已支付，无需重复处理: orderId={}", orderId);
+        }
 
         return true;
     }
@@ -190,23 +203,31 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("无权操作此订单");
         }
 
-        // 只有待支付状态的订单可以取消
-        if (order.getStatus() != 0) {
-            throw new BusinessException("订单状态不正确，无法取消");
+        // 使用状态机执行取消订单事件
+        String operator = userId != null ? userId.toString() : "ADMIN";
+        StateTransitionContext context = new StateTransitionContext(order, OrderEvent.CANCEL, operator);
+        StateTransitionResult result = OrderStateMachine.transition(context);
+
+        if (!result.isSuccess()) {
+            throw new BusinessException(result.getMessage());
         }
 
-        // 更新订单状态
-        order.setStatus(4); // 已取消
-        orderMapper.updateById(order);
+        // 只有状态真正发生变化时才更新订单和车辆状态
+        if (result.getOldStatus() != result.getNewStatus()) {
+            // 更新订单状态
+            orderMapper.updateById(order);
 
-        // 恢复车辆状态
-        Vehicle vehicle = vehicleMapper.selectById(order.getVehicleId());
-        if (vehicle != null) {
-            vehicle.setStatus(1); // 可租赁
-            vehicleMapper.updateById(vehicle);
+            // 恢复车辆状态
+            Vehicle vehicle = vehicleMapper.selectById(order.getVehicleId());
+            if (vehicle != null) {
+                vehicle.setStatus(1); // 可租赁
+                vehicleMapper.updateById(vehicle);
+            }
+
+            log.info("取消订单: orderId={}", orderId);
+        } else {
+            log.info("订单已取消，无需重复处理: orderId={}", orderId);
         }
-
-        log.info("取消订单: orderId={}", orderId);
 
         return true;
     }
@@ -224,23 +245,30 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("订单不存在");
         }
 
-        // 只有租赁中状态的订单可以归还
-        if (order.getStatus() != 2) {
-            throw new BusinessException("订单状态不正确，无法归还");
+        // 使用状态机执行归还车辆事件
+        StateTransitionContext context = new StateTransitionContext(order, OrderEvent.RETURN_VEHICLE, "ADMIN");
+        StateTransitionResult result = OrderStateMachine.transition(context);
+
+        if (!result.isSuccess()) {
+            throw new BusinessException(result.getMessage());
         }
 
-        // 更新订单状态
-        order.setStatus(3); // 已归还
-        orderMapper.updateById(order);
+        // 只有状态真正发生变化时才更新订单和车辆状态
+        if (result.getOldStatus() != result.getNewStatus()) {
+            // 更新订单状态
+            orderMapper.updateById(order);
 
-        // 恢复车辆状态
-        Vehicle vehicle = vehicleMapper.selectById(order.getVehicleId());
-        if (vehicle != null) {
-            vehicle.setStatus(1); // 可租赁
-            vehicleMapper.updateById(vehicle);
+            // 恢复车辆状态
+            Vehicle vehicle = vehicleMapper.selectById(order.getVehicleId());
+            if (vehicle != null) {
+                vehicle.setStatus(1); // 可租赁
+                vehicleMapper.updateById(vehicle);
+            }
+
+            log.info("归还车辆: orderId={}, vehicleId={}", orderId, order.getVehicleId());
+        } else {
+            log.info("订单已归还，无需重复处理: orderId={}", orderId);
         }
-
-        log.info("归还车辆: orderId={}, vehicleId={}", orderId, order.getVehicleId());
 
         return true;
     }
@@ -258,16 +286,23 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("订单不存在");
         }
 
-        // 只有待审核状态（已支付）的订单可以审核
-        if (order.getStatus() != 1) {
-            throw new BusinessException("订单状态不正确，无法审核");
+        // 使用状态机执行审核通过事件
+        StateTransitionContext context = new StateTransitionContext(order, OrderEvent.APPROVE, "ADMIN");
+        StateTransitionResult result = OrderStateMachine.transition(context);
+
+        if (!result.isSuccess()) {
+            throw new BusinessException(result.getMessage());
         }
 
-        // 更新订单状态为租赁中
-        order.setStatus(2);
-        orderMapper.updateById(order);
+        // 只有状态真正发生变化时才更新订单
+        if (result.getOldStatus() != result.getNewStatus()) {
+            // 更新订单状态
+            orderMapper.updateById(order);
 
-        log.info("审核订单通过: orderId={}", orderId);
+            log.info("审核订单通过: orderId={}", orderId);
+        } else {
+            log.info("订单已审核，无需重复处理: orderId={}", orderId);
+        }
 
         return true;
     }
@@ -348,5 +383,82 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public List<Map<String, Object>> getCategoryOrderStats() {
         return orderMapper.selectCategoryOrderStats();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean handlePaymentSuccess(Long orderId) {
+        if (orderId == null) {
+            throw new BusinessException("订单ID不能为空");
+        }
+
+        // 查询订单
+        RentalOrder order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BusinessException("订单不存在");
+        }
+
+        // 使用状态机执行支付成功事件
+        StateTransitionContext context = new StateTransitionContext(order, OrderEvent.PAY_SUCCESS, "PAYMENT_SYSTEM");
+        StateTransitionResult result = OrderStateMachine.transition(context);
+
+        if (!result.isSuccess()) {
+            throw new BusinessException(result.getMessage());
+        }
+
+        // 只有状态真正发生变化时才更新订单
+        if (result.getOldStatus() != result.getNewStatus()) {
+            // 更新订单状态
+            orderMapper.updateById(order);
+
+            log.info("支付成功，订单状态更新: orderId={}, {} -> {}",
+                    orderId, result.getOldStatus().getDesc(), result.getNewStatus().getDesc());
+        } else {
+            log.info("订单已支付，无需重复处理: orderId={}", orderId);
+        }
+
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean handleRefund(Long orderId) {
+        if (orderId == null) {
+            throw new BusinessException("订单ID不能为空");
+        }
+
+        // 查询订单
+        RentalOrder order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BusinessException("订单不存在");
+        }
+
+        // 使用状态机执行退款事件
+        StateTransitionContext context = new StateTransitionContext(order, OrderEvent.REFUND, "PAYMENT_SYSTEM");
+        StateTransitionResult result = OrderStateMachine.transition(context);
+
+        if (!result.isSuccess()) {
+            throw new BusinessException(result.getMessage());
+        }
+
+        // 只有状态真正发生变化时才更新订单和车辆状态
+        if (result.getOldStatus() != result.getNewStatus()) {
+            // 更新订单状态
+            orderMapper.updateById(order);
+
+            // 恢复车辆状态
+            Vehicle vehicle = vehicleMapper.selectById(order.getVehicleId());
+            if (vehicle != null) {
+                vehicle.setStatus(1); // 可租赁
+                vehicleMapper.updateById(vehicle);
+            }
+
+            log.info("退款成功，订单状态更新: orderId={}, {} -> {}",
+                    orderId, result.getOldStatus().getDesc(), result.getNewStatus().getDesc());
+        } else {
+            log.info("订单已取消，无需重复处理: orderId={}", orderId);
+        }
+
+        return true;
     }
 }

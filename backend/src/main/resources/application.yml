@@ -1,0 +1,107 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+      force-request: true
+      force-response: true
+
+spring:
+  profiles:
+    active: dev # 默认使用开发环境配置，Docker部署时通过环境变量覆盖为prod
+  application:
+    name: car-rental-backend
+
+  # 解决Spring Boot 2.7与Swagger/Knife4j兼容性问题
+  mvc:
+    pathmatch:
+      matching-strategy: ant_path_matcher
+
+  # 文件上传配置
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/car_rental?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: root123456
+    druid:
+      initial-size: 5
+      min-idle: 5
+      max-active: 20
+      max-wait: 60000
+      time-between-eviction-runs-millis: 60000
+      min-evictable-idle-time-millis: 300000
+      validation-query: SELECT 1
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+      filters: stat,wall
+
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+
+  # HTTP编码配置
+  http:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.carrental.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# JWT配置
+jwt:
+  secret: car-rental-secret-key-2026-wenjiadao-system-jwt-token-encryption
+  expiration: 7200000 # 2小时（毫秒）
+
+# 文件上传配置（本地开发使用相对路径）
+file:
+  upload-dir: ./backend/uploads
+
+# 支付配置
+payment:
+  # 是否为模拟模式（true=模拟支付，false=真实支付）
+  mock-mode: true
+  # 支付超时时间（分钟）
+  timeout-minutes: 30
+  # 以下为真实支付配置（切换到真实模式时需要配置）
+  # wechat:
+  #   app-id: your-wechat-app-id
+  #   mch-id: your-merchant-id
+  #   api-key: your-api-key
+  #   notify-url: https://your-domain.com/api/payment/callback/wechat
+  # alipay:
+  #   app-id: your-alipay-app-id
+  #   private-key: your-private-key
+  #   public-key: alipay-public-key
+  #   notify-url: https://your-domain.com/api/payment/callback/alipay
+
+# 日志配置
+logging:
+  level:
+    com.carrental: INFO
+    com.carrental.mapper: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{50} - %msg%n"

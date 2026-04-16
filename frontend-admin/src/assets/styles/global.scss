@@ -1,0 +1,479 @@
+// 全局样式
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #f5f7fa;
+}
+
+// 全局滚动条样式（浮动模式，不占用空间）
+* {
+  // Firefox
+  scrollbar-width: thin;
+  scrollbar-color: rgba(144, 147, 153, 0.3) transparent;
+  
+  // Webkit浏览器（Chrome, Safari, Edge）
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  
+  &::-webkit-scrollbar-thumb {
+    background-color: rgba(144, 147, 153, 0.3);
+    border-radius: 4px;
+    transition: background-color 0.3s ease;
+    
+    &:hover {
+      background-color: rgba(144, 147, 153, 0.5);
+    }
+  }
+  
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+// 美化滚动条（在有滚动内容的容器上）
+.scrollable-content {
+  overflow: auto;
+  
+  &::-webkit-scrollbar-thumb {
+    background-color: rgba(64, 158, 255, 0.3);
+    
+    &:hover {
+      background-color: rgba(64, 158, 255, 0.5);
+    }
+  }
+}
+
+// 全局过渡动画 - 只应用于特定元素，避免影响Element Plus组件
+.card,
+.stat-card,
+.page-container,
+.el-button,
+.el-card,
+.el-tag {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+// 修复Element Plus下拉框显示问题
+.el-select {
+  transition: none !important;
+  
+  .el-input,
+  .el-input__wrapper,
+  .el-input__inner,
+  .el-select__wrapper,
+  .el-select__selection,
+  .el-select__placeholder,
+  .el-select__suffix,
+  .el-select__caret {
+    transition: none !important;
+  }
+}
+
+.el-select-dropdown,
+.el-select__popper,
+.el-popper {
+  transition: none !important;
+  
+  * {
+    transition: none !important;
+  }
+}
+
+// 隐藏图片预览的指示器点
+.el-image-viewer__btn.el-image-viewer__actions,
+.el-image-viewer__indicators {
+  display: none !important;
+}
+
+// 隐藏el-image预览时的切换指示点
+.el-image-viewer__wrapper {
+  .el-image-viewer__indicators {
+    display: none !important;
+  }
+}
+
+// 隐藏el-descriptions等组件中多余的点
+.el-descriptions__label::after,
+.el-descriptions__content::after {
+  content: none !important;
+}
+
+// 隐藏el-tabs多余的点
+.el-tabs__nav-scroll::after,
+.el-tabs__nav-wrap::after {
+  display: none !important;
+}
+
+// 隐藏图片查看器底部的指示点
+.el-image-viewer__indicators-inner {
+  display: none !important;
+}
+
+// 彻底隐藏el-image内部的所有指示器和多余元素
+.el-image {
+  .el-image__inner + * {
+    display: none !important;
+  }
+}
+
+// 隐藏表格中图片的指示器
+.el-table {
+  .el-image {
+    & > *:not(.el-image__inner):not(.el-image__placeholder):not(.el-image__error) {
+      display: none !important;
+    }
+  }
+}
+
+// 强制隐藏所有可能的指示器点
+[class*="indicator"],
+[class*="__dot"] {
+  &:not(.el-step__icon-inner) {
+    // display: none !important;
+  }
+}
+
+// 淡入动画
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+// 滑入动画
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+// 放大动画
+@keyframes zoomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+// 应用淡入动画
+.fade-in {
+  animation: fadeIn 0.6s ease-out;
+}
+
+// 应用滑入动画
+.slide-in {
+  animation: slideInRight 0.6s ease-out;
+}
+
+// 应用放大动画
+.zoom-in {
+  animation: zoomIn 0.4s ease-out;
+}
+
+// 卡片样式
+.card {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  margin-bottom: 24px;
+}
+
+// 页面容器
+.page-container {
+  padding: 24px;
+  min-height: calc(100vh - 60px);
+}
+
+// 页面标题
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  
+  h2 {
+    font-size: 20px;
+    font-weight: 600;
+    color: #303133;
+  }
+}
+
+// 搜索表单
+.search-form {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 24px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  
+  .search-form-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    
+    .el-form-item {
+      margin-right: 0;
+      margin-bottom: 0;
+      
+      .el-form-item__label {
+        font-weight: 500;
+        color: #606266;
+      }
+    }
+  }
+}
+
+// 表格容器
+.table-container {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+// 状态标签
+.status-tag {
+  &.success {
+    color: #67c23a;
+  }
+  &.warning {
+    color: #e6a23c;
+  }
+  &.danger {
+    color: #f56c6c;
+  }
+  &.info {
+    color: #909399;
+  }
+}
+
+// 统计卡片
+.stat-card {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 16px;
+  padding: 28px;
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+  
+  // 背景装饰
+  &::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+    transition: transform 0.6s ease;
+  }
+  
+  &:hover {
+    transform: translateY(-8px) scale(1.02);
+    box-shadow: 0 16px 40px rgba(102, 126, 234, 0.5);
+    
+    &::before {
+      transform: translate(-20%, -20%);
+    }
+  }
+  
+  .stat-title {
+    font-size: 14px;
+    opacity: 0.95;
+    margin-bottom: 16px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    position: relative;
+    z-index: 1;
+  }
+  
+  .stat-value {
+    font-size: 36px;
+    font-weight: 700;
+    position: relative;
+    z-index: 1;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  }
+  
+  &.primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  }
+  
+  &.success {
+    background: linear-gradient(135deg, #67c23a 0%, #85ce61 100%);
+  }
+  
+  &.warning {
+    background: linear-gradient(135deg, #e6a23c 0%, #f56c6c 100%);
+  }
+  
+  &.danger {
+    background: linear-gradient(135deg, #f56c6c 0%, #f78989 100%);
+  }
+}
+
+// 响应式
+@media screen and (max-width: 768px) {
+  .page-container {
+    padding: 16px;
+  }
+  
+  .card, .search-form, .table-container {
+    padding: 16px;
+  }
+}
+
+// 全局弹窗样式 - 取消外层 padding
+.el-overlay-dialog {
+  padding: 0 !important;
+}
+
+.el-dialog {
+  margin: 15vh auto !important;
+  --el-dialog-padding-primary: 0 !important;
+}
+
+// 按钮图标和文字间距
+.el-button {
+  .el-icon:not(:only-child) {
+    margin-right: 6px;
+  }
+}
+
+// 通用美化弹窗样式
+.beautiful-dialog {
+  .el-dialog {
+    border-radius: 16px;
+    overflow: hidden;
+    --el-dialog-padding-primary: 0 !important;
+  }
+  
+  .el-dialog__header {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  
+  .el-dialog__body {
+    padding: 0 !important;
+  }
+  
+  .el-dialog__footer {
+    padding: 0 !important;
+  }
+}
+
+// 弹窗头部样式
+.dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  
+  .header-icon {
+    width: 36px;
+    height: 36px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+  
+  .header-title {
+    flex: 1;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  
+  .close-btn {
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: rgba(255,255,255,0.15);
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+    
+    &:hover {
+      background: rgba(255,255,255,0.25);
+    }
+  }
+}
+
+// 弹窗内容区域
+.dialog-body {
+  padding: 24px;
+  
+  .el-form-item {
+    margin-bottom: 20px;
+    
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+  
+  .el-form-item__label {
+    font-weight: 500;
+    color: #374151;
+  }
+  
+  .el-input__wrapper,
+  .el-textarea__inner,
+  .el-select__wrapper {
+    border-radius: 8px;
+  }
+}
+
+// 弹窗底部按钮区域
+.dialog-footer {
+  display: flex;
+  gap: 12px;
+  padding: 16px 24px;
+  background: #f9fafb;
+  border-top: 1px solid #f0f0f0;
+  justify-content: flex-end;
+  
+  .el-button {
+    min-width: 80px;
+    border-radius: 8px;
+  }
+}

@@ -1,0 +1,498 @@
+// 全局样式
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #f5f7fa;
+}
+
+// 全局滚动条样式（浮动模式，不占用空间）
+* {
+  // Firefox
+  scrollbar-width: thin;
+  scrollbar-color: rgba(144, 147, 153, 0.3) transparent;
+  
+  // Webkit浏览器（Chrome, Safari, Edge）
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  
+  &::-webkit-scrollbar-thumb {
+    background-color: rgba(144, 147, 153, 0.3);
+    border-radius: 4px;
+    transition: background-color 0.3s ease;
+    
+    &:hover {
+      background-color: rgba(144, 147, 153, 0.5);
+    }
+  }
+  
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+// 美化滚动条（在有滚动内容的容器上）
+.scrollable-content {
+  overflow: auto;
+  
+  &::-webkit-scrollbar-thumb {
+    background-color: rgba(64, 158, 255, 0.3);
+    
+    &:hover {
+      background-color: rgba(64, 158, 255, 0.5);
+    }
+  }
+}
+
+// 平滑滚动
+html {
+  scroll-behavior: smooth;
+}
+
+// 自定义滚动条
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 4px;
+  
+  &:hover {
+    background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+  }
+}
+
+// 全局动画
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInUp {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -1000px 0;
+  }
+  100% {
+    background-position: 1000px 0;
+  }
+}
+
+// 应用动画类
+.fade-in {
+  animation: fadeIn 0.6s ease-out;
+}
+
+.fade-in-down {
+  animation: fadeInDown 0.6s ease-out;
+}
+
+.slide-in-up {
+  animation: slideInUp 0.8s ease-out;
+}
+
+.slide-in-left {
+  animation: slideInLeft 0.8s ease-out;
+}
+
+.slide-in-right {
+  animation: slideInRight 0.8s ease-out;
+}
+
+.bounce {
+  animation: bounce 2s ease-in-out infinite;
+}
+
+.pulse {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+// 卡片样式
+.card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.08);
+  margin-bottom: 24px;
+  transition: all 0.3s ease;
+  
+  &:hover {
+    box-shadow: 0 4px 24px 0 rgba(0, 0, 0, 0.12);
+    transform: translateY(-2px);
+  }
+}
+
+// 页面容器
+.page-container {
+  padding: 24px;
+  min-height: calc(100vh - 60px);
+}
+
+// 页面标题
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  
+  h2 {
+    font-size: 24px;
+    font-weight: 600;
+    color: #303133;
+  }
+}
+
+// 搜索表单
+.search-form {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+// 表格容器
+.table-container {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+// 状态标签
+.status-tag {
+  &.success {
+    color: #67c23a;
+  }
+  &.warning {
+    color: #e6a23c;
+  }
+  &.danger {
+    color: #f56c6c;
+  }
+  &.info {
+    color: #909399;
+  }
+}
+
+// 统计卡片
+.stat-card {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 16px;
+  padding: 28px;
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.25);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+  
+  &::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+    transition: all 0.6s ease;
+  }
+  
+  &:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 12px 32px rgba(102, 126, 234, 0.35);
+    
+    &::before {
+      top: -40%;
+      right: -40%;
+    }
+  }
+  
+  .stat-title {
+    font-size: 14px;
+    opacity: 0.9;
+    margin-bottom: 12px;
+    font-weight: 500;
+  }
+  
+  .stat-value {
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -1px;
+  }
+  
+  &.primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    box-shadow: 0 8px 24px rgba(102, 126, 234, 0.25);
+  }
+  
+  &.success {
+    background: linear-gradient(135deg, #67c23a 0%, #85ce61 100%);
+    box-shadow: 0 8px 24px rgba(103, 194, 58, 0.25);
+  }
+  
+  &.warning {
+    background: linear-gradient(135deg, #e6a23c 0%, #f56c6c 100%);
+    box-shadow: 0 8px 24px rgba(230, 162, 60, 0.25);
+  }
+  
+  &.danger {
+    background: linear-gradient(135deg, #f56c6c 0%, #f78989 100%);
+    box-shadow: 0 8px 24px rgba(245, 108, 108, 0.25);
+  }
+  
+  &.info {
+    background: linear-gradient(135deg, #909399 0%, #b3b8bd 100%);
+    box-shadow: 0 8px 24px rgba(144, 147, 153, 0.25);
+  }
+}
+
+// 加载骨架屏
+.skeleton {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+}
+
+// 悬浮效果
+.hover-lift {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  }
+}
+
+// 渐变文字
+.gradient-text {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+// 徽章
+.badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  
+  &.primary {
+    background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+    color: #667eea;
+  }
+  
+  &.success {
+    background: rgba(103, 194, 58, 0.1);
+    color: #67c23a;
+  }
+  
+  &.warning {
+    background: rgba(230, 162, 60, 0.1);
+    color: #e6a23c;
+  }
+  
+  &.danger {
+    background: rgba(245, 108, 108, 0.1);
+    color: #f56c6c;
+  }
+}
+
+// 响应式
+@media screen and (max-width: 768px) {
+  .page-container {
+    padding: 16px;
+  }
+  
+  .card, .search-form, .table-container {
+    padding: 16px;
+  }
+  
+  .stat-card {
+    padding: 20px;
+    
+    .stat-value {
+      font-size: 28px;
+    }
+  }
+}
+
+// Element Plus 自定义样式
+.el-button {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  
+  // 按钮图标和文字间距
+  .el-icon {
+    margin-right: 6px;
+    
+    & + span {
+      margin-left: 0;
+    }
+  }
+  
+  // 只有图标没有文字时不需要间距
+  &.is-circle .el-icon,
+  &.el-button--small .el-icon {
+    margin-right: 0;
+  }
+  
+  // 有文字时才加间距
+  .el-icon:not(:only-child) {
+    margin-right: 6px;
+  }
+  
+  &--primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: none;
+    
+    &:hover {
+      background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+  }
+}
+
+// 修复Element Plus下拉框显示问题
+.el-select-dropdown,
+.el-select__popper,
+.el-popper {
+  transition: none !important;
+  
+  * {
+    transition: none !important;
+  }
+  
+  .el-select-dropdown__item {
+    transition: background-color 0.2s ease !important;
+    
+    &.selected {
+      font-weight: 600;
+    }
+    
+    &:hover {
+      background-color: #f5f7fa;
+    }
+  }
+}
+
+.el-card {
+  border-radius: 12px;
+  border: none;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  transition: all 0.3s ease;
+  
+  &:hover {
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
+    transform: translateY(-2px);
+  }
+}
+
+// 全局弹窗样式 - 取消外层 padding
+.el-overlay-dialog {
+  padding: 0 !important;
+}
+
+.el-dialog {
+  margin: 15vh auto !important;
+  --el-dialog-padding-primary: 0 !important;
+}

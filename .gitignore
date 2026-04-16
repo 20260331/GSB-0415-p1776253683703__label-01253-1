@@ -1,0 +1,50 @@
+# Java / Maven
+backend/target/
+backend/*.jar
+backend/*.war
+backend/*.class
+backend/.mvn/
+backend/mvnw
+backend/mvnw.cmd
+
+# Node.js / npm
+frontend-admin/node_modules/
+frontend-admin/dist/
+frontend-admin/.DS_Store
+frontend-admin/package-lock.json
+
+frontend-user/node_modules/
+frontend-user/dist/
+frontend-user/.DS_Store
+frontend-user/package-lock.json
+
+# IDE - 保留项目配置，排除用户特定文件
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/usage.statistics.xml
+.idea/dictionaries/
+.idea/shelf/
+.idea/*.iws
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+.dockerignore
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Database
+*.sql~
+*.sql.backup

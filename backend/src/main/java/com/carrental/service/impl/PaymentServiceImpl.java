@@ -5,14 +5,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.carrental.common.BusinessException;
+import com.carrental.common.PaymentStatus;
 import com.carrental.config.AlipayPayConfig;
 import com.carrental.config.WechatPayConfig;
 import com.carrental.entity.Payment;
 import com.carrental.entity.RentalOrder;
-import com.carrental.entity.Vehicle;
 import com.carrental.mapper.PaymentMapper;
 import com.carrental.mapper.RentalOrderMapper;
-import com.carrental.mapper.VehicleMapper;
+import com.carrental.service.OrderService;
 import com.carrental.service.PaymentService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +39,7 @@ public class PaymentServiceImpl implements PaymentService {
     private RentalOrderMapper orderMapper;
 
     @Autowired
-    private VehicleMapper vehicleMapper;
+    private OrderService orderService;
 
     @Autowired
     private WechatPayConfig wechatPayConfig;
@@ -75,14 +75,14 @@ public class PaymentServiceImpl implements PaymentService {
         if (order == null) {
             throw new BusinessException("订单不存在");
         }
-        if (order.getStatus() != 0) {
+        if (order.getStatus() != PaymentStatus.PENDING.getCode()) {
             throw new BusinessException("订单状态不正确，无法支付");
         }
 
         // 检查是否已有未支付的支付记录
         LambdaQueryWrapper<Payment> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Payment::getOrderId, orderId)
-               .eq(Payment::getStatus, 0);
+               .eq(Payment::getStatus, PaymentStatus.PENDING.getCode());
         Payment existPayment = paymentMapper.selectOne(wrapper);
         
         String paymentNo;
@@ -99,7 +99,7 @@ public class PaymentServiceImpl implements PaymentService {
             payment.setPaymentNo("PAY" + IdUtil.getSnowflakeNextIdStr());
             payment.setAmount(order.getTotalAmount());
             payment.setPaymentMethod(paymentMethod);
-            payment.setStatus(0); // 待支付
+            payment.setStatus(PaymentStatus.PENDING.getCode());
             paymentMapper.insert(payment);
             paymentNo = payment.getPaymentNo();
         }
@@ -160,7 +160,7 @@ public class PaymentServiceImpl implements PaymentService {
         result.put("paymentTime", payment.getPaymentTime());
 
         // 如果是真实环境且状态为待支付，可以主动查询第三方支付状态
-        if (!mockMode && payment.getStatus() == 0) {
+        if (!mockMode && PaymentStatus.PENDING.equalsCode(payment.getStatus())) {
             // 调用第三方API查询真实支付状态
             // boolean paid = wechatPayService.queryOrder(paymentNo);
             // if (paid) { handlePaymentCallback(paymentNo, "xxx"); }
@@ -197,28 +197,23 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BusinessException("支付记录不存在");
         }
 
-        if (payment.getStatus() == 1) {
+        if (PaymentStatus.SUCCESS.equalsCode(payment.getStatus())) {
             log.info("支付已完成，忽略重复回调: paymentNo={}", paymentNo);
             return true;
         }
 
-        if (payment.getStatus() != 0) {
+        if (!PaymentStatus.PENDING.equalsCode(payment.getStatus())) {
             log.error("支付状态不正确: paymentNo={}, status={}", paymentNo, payment.getStatus());
             throw new BusinessException("支付状态不正确");
         }
 
         // 更新支付记录
-        payment.setStatus(1); // 已支付
+        payment.setStatus(PaymentStatus.SUCCESS.getCode());
         payment.setPaymentTime(new Date());
         paymentMapper.updateById(payment);
 
-        // 更新订单状态
-        RentalOrder order = orderMapper.selectById(payment.getOrderId());
-        if (order != null && order.getStatus() == 0) {
-            order.setStatus(2); // 租赁中
-            orderMapper.updateById(order);
-            log.info("订单状态更新为租赁中: orderId={}", order.getId());
-        }
+        // 委托订单服务处理支付成功后的订单状态流转
+        orderService.handlePaymentSuccess(payment.getOrderId());
 
         log.info("支付回调处理成功: paymentNo={}, transactionId={}, orderId={}", 
                 paymentNo, transactionId, payment.getOrderId());
@@ -239,15 +234,10 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BusinessException("订单不存在");
         }
 
-        // 只有已支付或租赁中的订单可以退款
-        if (order.getStatus() != 1 && order.getStatus() != 2) {
-            throw new BusinessException("订单状态不正确，无法退款");
-        }
-
         // 查询支付记录
         LambdaQueryWrapper<Payment> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Payment::getOrderId, orderId)
-               .eq(Payment::getStatus, 1);
+               .eq(Payment::getStatus, PaymentStatus.SUCCESS.getCode());
         Payment payment = paymentMapper.selectOne(wrapper);
 
         if (payment == null) {
@@ -255,19 +245,11 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         // 更新支付状态为已退款
-        payment.setStatus(2);
+        payment.setStatus(PaymentStatus.REFUND.getCode());
         paymentMapper.updateById(payment);
 
-        // 更新订单状态为已取消
-        order.setStatus(4);
-        orderMapper.updateById(order);
-
-        // 恢复车辆状态
-        Vehicle vehicle = vehicleMapper.selectById(order.getVehicleId());
-        if (vehicle != null) {
-            vehicle.setStatus(1);
-            vehicleMapper.updateById(vehicle);
-        }
+        // 委托订单服务处理退款后的状态流转
+        orderService.handleRefund(orderId);
 
         Map<String, Object> result = new HashMap<>();
         result.put("success", true);
@@ -281,13 +263,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     private String getStatusText(Integer status) {
-        if (status == null) return "未知";
-        switch (status) {
-            case 0: return "待支付";
-            case 1: return "已支付";
-            case 2: return "已退款";
-            default: return "未知";
-        }
+        return PaymentStatus.getDescriptionByCode(status);
     }
 
     @Override
@@ -322,7 +298,7 @@ public class PaymentServiceImpl implements PaymentService {
         
         // 总收入（已支付）
         LambdaQueryWrapper<Payment> paidWrapper = new LambdaQueryWrapper<>();
-        paidWrapper.eq(Payment::getStatus, 1);
+        paidWrapper.eq(Payment::getStatus, PaymentStatus.SUCCESS.getCode());
         java.util.List<Payment> paidList = paymentMapper.selectList(paidWrapper);
         java.math.BigDecimal totalAmount = paidList.stream()
                 .map(Payment::getAmount)
@@ -334,12 +310,12 @@ public class PaymentServiceImpl implements PaymentService {
         
         // 待支付数量
         LambdaQueryWrapper<Payment> pendingWrapper = new LambdaQueryWrapper<>();
-        pendingWrapper.eq(Payment::getStatus, 0);
+        pendingWrapper.eq(Payment::getStatus, PaymentStatus.PENDING.getCode());
         stats.put("pendingCount", paymentMapper.selectCount(pendingWrapper));
         
         // 已退款数量
         LambdaQueryWrapper<Payment> refundWrapper = new LambdaQueryWrapper<>();
-        refundWrapper.eq(Payment::getStatus, 2);
+        refundWrapper.eq(Payment::getStatus, PaymentStatus.REFUND.getCode());
         stats.put("refundCount", paymentMapper.selectCount(refundWrapper));
         
         return stats;

@@ -58,4 +58,18 @@ public interface OrderService {
      * 获取车辆分类订单统计
      */
     java.util.List<Map<String, Object>> getCategoryOrderStats();
+
+    /**
+     * 处理支付成功事件（供支付服务调用）
+     * @param orderId 订单ID
+     * @return 是否处理成功
+     */
+    boolean handlePaymentSuccess(Long orderId);
+
+    /**
+     * 处理退款事件（供支付服务调用）
+     * @param orderId 订单ID
+     * @return 是否处理成功
+     */
+    boolean handleRefund(Long orderId);
 }

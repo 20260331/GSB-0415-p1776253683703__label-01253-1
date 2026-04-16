@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.carrental.common.BusinessException;
+import com.carrental.common.OrderStatusMachine;
 import com.carrental.entity.Payment;
 import com.carrental.entity.RentalOrder;
 import com.carrental.entity.Vehicle;
@@ -40,6 +41,9 @@ public class OrderServiceImpl implements OrderService {
 
     @Autowired
     private PaymentMapper paymentMapper;
+
+    @Autowired
+    private OrderStatusMachine orderStatusMachine;
 
     @Override
     public IPage<RentalOrder> getOrderList(Integer current, Integer size, Long userId, Integer status) {
@@ -162,9 +166,8 @@ public class OrderServiceImpl implements OrderService {
         payment.setPaymentTime(new Date());
         paymentMapper.insert(payment);
 
-        // 更新订单状态为已支付/待审核，需要管理员审核后才能进入租赁中状态
-        order.setStatus(1); // 已支付/待审核
-        orderMapper.updateById(order);
+        // 通过状态机更新订单状态为已支付/待审核
+        orderStatusMachine.processEvent(orderId, OrderStatusMachine.OrderEvent.PAY_SUCCESS);
 
         log.info("订单支付成功，等待管理员审核: orderId={}, paymentNo={}, amount={}",
                 orderId, payment.getPaymentNo(), payment.getAmount());
@@ -190,21 +193,8 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("无权操作此订单");
         }
 
-        // 只有待支付状态的订单可以取消
-        if (order.getStatus() != 0) {
-            throw new BusinessException("订单状态不正确，无法取消");
-        }
-
-        // 更新订单状态
-        order.setStatus(4); // 已取消
-        orderMapper.updateById(order);
-
-        // 恢复车辆状态
-        Vehicle vehicle = vehicleMapper.selectById(order.getVehicleId());
-        if (vehicle != null) {
-            vehicle.setStatus(1); // 可租赁
-            vehicleMapper.updateById(vehicle);
-        }
+        // 通过状态机处理取消事件，内部会校验状态合法性
+        orderStatusMachine.processEvent(orderId, OrderStatusMachine.OrderEvent.CANCEL);
 
         log.info("取消订单: orderId={}", orderId);
 
@@ -224,21 +214,8 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("订单不存在");
         }
 
-        // 只有租赁中状态的订单可以归还
-        if (order.getStatus() != 2) {
-            throw new BusinessException("订单状态不正确，无法归还");
-        }
-
-        // 更新订单状态
-        order.setStatus(3); // 已归还
-        orderMapper.updateById(order);
-
-        // 恢复车辆状态
-        Vehicle vehicle = vehicleMapper.selectById(order.getVehicleId());
-        if (vehicle != null) {
-            vehicle.setStatus(1); // 可租赁
-            vehicleMapper.updateById(vehicle);
-        }
+        // 通过状态机处理归还车辆事件
+        orderStatusMachine.processEvent(orderId, OrderStatusMachine.OrderEvent.RETURN_VEHICLE);
 
         log.info("归还车辆: orderId={}, vehicleId={}", orderId, order.getVehicleId());
 
@@ -258,14 +235,8 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("订单不存在");
         }
 
-        // 只有待审核状态（已支付）的订单可以审核
-        if (order.getStatus() != 1) {
-            throw new BusinessException("订单状态不正确，无法审核");
-        }
-
-        // 更新订单状态为租赁中
-        order.setStatus(2);
-        orderMapper.updateById(order);
+        // 通过状态机处理审核通过事件
+        orderStatusMachine.processEvent(orderId, OrderStatusMachine.OrderEvent.ADMIN_APPROVE);
 
         log.info("审核订单通过: orderId={}", orderId);
 

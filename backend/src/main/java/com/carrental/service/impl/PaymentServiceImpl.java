@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.carrental.common.BusinessException;
+import com.carrental.common.OrderStatusMachine;
 import com.carrental.config.AlipayPayConfig;
 import com.carrental.config.WechatPayConfig;
 import com.carrental.entity.Payment;
@@ -40,6 +41,9 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Autowired
     private VehicleMapper vehicleMapper;
+
+    @Autowired
+    private OrderStatusMachine orderStatusMachine;
 
     @Autowired
     private WechatPayConfig wechatPayConfig;
@@ -84,7 +88,7 @@ public class PaymentServiceImpl implements PaymentService {
         wrapper.eq(Payment::getOrderId, orderId)
                .eq(Payment::getStatus, 0);
         Payment existPayment = paymentMapper.selectOne(wrapper);
-        
+
         String paymentNo;
         if (existPayment != null) {
             // 使用已有的支付单号
@@ -130,7 +134,7 @@ public class PaymentServiceImpl implements PaymentService {
         result.put("qrCodeUrl", qrCodeUrl);
         result.put("qrCodeData", paymentNo); // 二维码内容
 
-        log.info("创建支付订单: paymentNo={}, orderId={}, amount={}, mockMode={}", 
+        log.info("创建支付订单: paymentNo={}, orderId={}, amount={}, mockMode={}",
                 paymentNo, orderId, order.getTotalAmount(), mockMode);
 
         return result;
@@ -212,15 +216,14 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setPaymentTime(new Date());
         paymentMapper.updateById(payment);
 
-        // 更新订单状态
+        // 通过状态机更新订单状态为已支付/待审核
         RentalOrder order = orderMapper.selectById(payment.getOrderId());
         if (order != null && order.getStatus() == 0) {
-            order.setStatus(2); // 租赁中
-            orderMapper.updateById(order);
-            log.info("订单状态更新为租赁中: orderId={}", order.getId());
+            orderStatusMachine.processEvent(payment.getOrderId(), OrderStatusMachine.OrderEvent.PAY_SUCCESS);
+            log.info("订单状态更新为已支付/待审核: orderId={}", order.getId());
         }
 
-        log.info("支付回调处理成功: paymentNo={}, transactionId={}, orderId={}", 
+        log.info("支付回调处理成功: paymentNo={}, transactionId={}, orderId={}",
                 paymentNo, transactionId, payment.getOrderId());
 
         return true;
@@ -258,16 +261,8 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setStatus(2);
         paymentMapper.updateById(payment);
 
-        // 更新订单状态为已取消
-        order.setStatus(4);
-        orderMapper.updateById(order);
-
-        // 恢复车辆状态
-        Vehicle vehicle = vehicleMapper.selectById(order.getVehicleId());
-        if (vehicle != null) {
-            vehicle.setStatus(1);
-            vehicleMapper.updateById(vehicle);
-        }
+        // 通过状态机处理退款事件
+        orderStatusMachine.processEvent(orderId, OrderStatusMachine.OrderEvent.REFUND);
 
         Map<String, Object> result = new HashMap<>();
         result.put("success", true);
@@ -294,7 +289,7 @@ public class PaymentServiceImpl implements PaymentService {
     public IPage<Payment> getPaymentList(Integer current, Integer size, Integer status, Integer paymentMethod) {
         Page<Payment> page = new Page<>(current, size);
         LambdaQueryWrapper<Payment> wrapper = new LambdaQueryWrapper<>();
-        
+
         if (status != null) {
             wrapper.eq(Payment::getStatus, status);
         }
@@ -302,9 +297,9 @@ public class PaymentServiceImpl implements PaymentService {
             wrapper.eq(Payment::getPaymentMethod, paymentMethod);
         }
         wrapper.orderByDesc(Payment::getCreateTime);
-        
+
         IPage<Payment> result = paymentMapper.selectPage(page, wrapper);
-        
+
         // 填充订单号
         for (Payment payment : result.getRecords()) {
             RentalOrder order = orderMapper.selectById(payment.getOrderId());
@@ -312,14 +307,14 @@ public class PaymentServiceImpl implements PaymentService {
                 payment.setOrderNo(order.getOrderNo());
             }
         }
-        
+
         return result;
     }
 
     @Override
     public Map<String, Object> getPaymentStats() {
         Map<String, Object> stats = new HashMap<>();
-        
+
         // 总收入（已支付）
         LambdaQueryWrapper<Payment> paidWrapper = new LambdaQueryWrapper<>();
         paidWrapper.eq(Payment::getStatus, 1);
@@ -328,27 +323,27 @@ public class PaymentServiceImpl implements PaymentService {
                 .map(Payment::getAmount)
                 .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
         stats.put("totalAmount", totalAmount);
-        
+
         // 已支付数量
         stats.put("paidCount", paidList.size());
-        
+
         // 待支付数量
         LambdaQueryWrapper<Payment> pendingWrapper = new LambdaQueryWrapper<>();
         pendingWrapper.eq(Payment::getStatus, 0);
         stats.put("pendingCount", paymentMapper.selectCount(pendingWrapper));
-        
+
         // 已退款数量
         LambdaQueryWrapper<Payment> refundWrapper = new LambdaQueryWrapper<>();
         refundWrapper.eq(Payment::getStatus, 2);
         stats.put("refundCount", paymentMapper.selectCount(refundWrapper));
-        
+
         return stats;
     }
 
     @Override
     public Map<String, Object> getPaymentConfig() {
         Map<String, Object> config = new HashMap<>();
-        
+
         // 微信支付配置
         Map<String, Object> wechat = new HashMap<>();
         wechat.put("enabled", getConfigValue("wechat", "enabled", "false").equals("true"));
@@ -358,7 +353,7 @@ public class PaymentServiceImpl implements PaymentService {
         wechat.put("serialNo", getConfigValue("wechat", "serialNo", ""));
         wechat.put("notifyUrl", getConfigValue("wechat", "notifyUrl", ""));
         config.put("wechat", wechat);
-        
+
         // 支付宝配置
         Map<String, Object> alipay = new HashMap<>();
         alipay.put("enabled", getConfigValue("alipay", "enabled", "false").equals("true"));
@@ -369,10 +364,10 @@ public class PaymentServiceImpl implements PaymentService {
         alipay.put("gateway", getConfigValue("alipay", "gateway", "https://openapi-sandbox.dl.alipaydev.com/gateway.do"));
         alipay.put("notifyUrl", getConfigValue("alipay", "notifyUrl", ""));
         config.put("alipay", alipay);
-        
+
         // 模拟模式
         config.put("mockMode", mockMode);
-        
+
         return config;
     }
 
@@ -380,7 +375,7 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional(rollbackFor = Exception.class)
     public void savePaymentConfig(Map<String, Object> params) {
         String type = (String) params.get("type");
-        
+
         if ("mock".equals(type)) {
             Boolean mockModeValue = (Boolean) params.get("mockMode");
             // 模拟模式通过配置文件控制，这里只是记录到数据库
@@ -409,18 +404,18 @@ public class PaymentServiceImpl implements PaymentService {
     public Map<String, Object> testPaymentConnection(Map<String, Object> params) {
         String type = (String) params.get("type");
         Map<String, Object> result = new HashMap<>();
-        
+
         if ("wechat".equals(type)) {
             @SuppressWarnings("unchecked")
             Map<String, Object> config = (Map<String, Object>) params.get("config");
-            
+
             // 验证必填字段
             String mchId = config != null ? (String) config.get("mchId") : null;
             String appId = config != null ? (String) config.get("appId") : null;
             String apiKey = config != null ? (String) config.get("apiKey") : null;
             String serialNo = config != null ? (String) config.get("serialNo") : null;
             String privateKey = config != null ? (String) config.get("privateKey") : null;
-            
+
             if (mchId == null || mchId.trim().isEmpty()) {
                 throw new BusinessException("商户号不能为空");
             }
@@ -436,7 +431,7 @@ public class PaymentServiceImpl implements PaymentService {
             if (privateKey == null || privateKey.trim().isEmpty()) {
                 throw new BusinessException("私钥不能为空");
             }
-            
+
             try {
                 // 使用微信支付 SDK 进行真实连接测试
                 wechatPayConfig.init(mchId, appId, apiKey, privateKey, serialNo);
@@ -450,18 +445,18 @@ public class PaymentServiceImpl implements PaymentService {
                 log.error("微信支付连接测试失败: {}", e.getMessage());
                 throw new BusinessException("微信支付连接测试失败: " + e.getMessage());
             }
-            
+
         } else if ("alipay".equals(type)) {
             @SuppressWarnings("unchecked")
             Map<String, Object> config = (Map<String, Object>) params.get("config");
-            
+
             // 验证必填字段
             String appId = config != null ? (String) config.get("appId") : null;
             String privateKey = config != null ? (String) config.get("privateKey") : null;
             String alipayPublicKey = config != null ? (String) config.get("alipayPublicKey") : null;
             String signType = config != null ? (String) config.get("signType") : "RSA2";
             String gateway = config != null ? (String) config.get("gateway") : null;
-            
+
             if (appId == null || appId.trim().isEmpty()) {
                 throw new BusinessException("AppID不能为空");
             }
@@ -471,7 +466,7 @@ public class PaymentServiceImpl implements PaymentService {
             if (alipayPublicKey == null || alipayPublicKey.trim().isEmpty()) {
                 throw new BusinessException("支付宝公钥不能为空");
             }
-            
+
             try {
                 // 使用支付宝 SDK 进行真实连接测试
                 alipayPayConfig.init(appId, privateKey, alipayPublicKey, signType, gateway);
@@ -488,7 +483,7 @@ public class PaymentServiceImpl implements PaymentService {
         } else {
             throw new BusinessException("不支持的支付类型");
         }
-        
+
         return result;
     }
 
@@ -501,7 +496,7 @@ public class PaymentServiceImpl implements PaymentService {
     private void saveConfigValue(String type, String key, String value) {
         // 简化实现：保存到内存或数据库
         // 真实环境应该使用 PaymentConfigMapper 保存到数据库
-        log.info("保存配置: type={}, key={}, value={}", type, key, 
+        log.info("保存配置: type={}, key={}, value={}", type, key,
                 key.contains("Key") || key.contains("Private") ? "****" : value);
     }
 

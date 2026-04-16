@@ -1,5 +1,6 @@
 package com.carrental.service;
 
+import com.carrental.common.OrderStatusMachine;
 import com.carrental.entity.Payment;
 import com.carrental.entity.RentalOrder;
 import com.carrental.entity.Vehicle;
@@ -13,6 +14,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.math.BigDecimal;
 import java.util.Date;
@@ -25,6 +28,7 @@ import static org.mockito.Mockito.*;
  * 订单服务测试类
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 public class OrderServiceTest {
 
     @Mock
@@ -35,6 +39,9 @@ public class OrderServiceTest {
 
     @Mock
     private PaymentMapper paymentMapper;
+
+    @Mock
+    private OrderStatusMachine orderStatusMachine;
 
     @InjectMocks
     private OrderServiceImpl orderService;
@@ -78,7 +85,7 @@ public class OrderServiceTest {
         assertNotNull(result);
         assertNotNull(result.getOrderNo());
         assertEquals(0, result.getStatus());
-        
+
         // 验证方法调用
         verify(vehicleMapper, times(1)).selectById(1L);
         verify(orderMapper, times(1)).insert(any());
@@ -95,7 +102,7 @@ public class OrderServiceTest {
         assertThrows(Exception.class, () -> {
             orderService.createOrder(testOrder);
         });
-        
+
         verify(orderMapper, never()).insert(any());
     }
 
@@ -109,7 +116,7 @@ public class OrderServiceTest {
         assertThrows(Exception.class, () -> {
             orderService.createOrder(testOrder);
         });
-        
+
         verify(orderMapper, never()).insert(any());
     }
 
@@ -118,7 +125,7 @@ public class OrderServiceTest {
         // 准备测试数据
         when(orderMapper.selectById(1L)).thenReturn(testOrder);
         when(paymentMapper.insert(any())).thenReturn(1);
-        when(orderMapper.updateById(any())).thenReturn(1);
+        when(orderStatusMachine.processEvent(1L, OrderStatusMachine.OrderEvent.PAY_SUCCESS)).thenReturn(true);
 
         // 执行测试
         boolean result = orderService.payOrder(1L, 1);
@@ -126,7 +133,7 @@ public class OrderServiceTest {
         // 验证结果
         assertTrue(result);
         verify(paymentMapper, times(1)).insert(any());
-        verify(orderMapper, times(1)).updateById(any());
+        verify(orderStatusMachine, times(1)).processEvent(1L, OrderStatusMachine.OrderEvent.PAY_SUCCESS);
     }
 
     @Test
@@ -139,7 +146,7 @@ public class OrderServiceTest {
         assertThrows(Exception.class, () -> {
             orderService.payOrder(1L, 1);
         });
-        
+
         verify(paymentMapper, never()).insert(any());
     }
 
@@ -147,17 +154,14 @@ public class OrderServiceTest {
     void testCancelOrder_Success() {
         // 准备测试数据
         when(orderMapper.selectById(1L)).thenReturn(testOrder);
-        when(orderMapper.updateById(any())).thenReturn(1);
-        when(vehicleMapper.selectById(1L)).thenReturn(testVehicle);
-        when(vehicleMapper.updateById(any())).thenReturn(1);
+        when(orderStatusMachine.processEvent(1L, OrderStatusMachine.OrderEvent.CANCEL)).thenReturn(true);
 
         // 执行测试
         boolean result = orderService.cancelOrder(1L, 1L);
 
         // 验证结果
         assertTrue(result);
-        verify(orderMapper, times(1)).updateById(any());
-        verify(vehicleMapper, times(1)).updateById(any());
+        verify(orderStatusMachine, times(1)).processEvent(1L, OrderStatusMachine.OrderEvent.CANCEL);
     }
 
     @Test
@@ -165,17 +169,14 @@ public class OrderServiceTest {
         // 准备测试数据
         testOrder.setStatus(2); // 租赁中
         when(orderMapper.selectById(1L)).thenReturn(testOrder);
-        when(orderMapper.updateById(any())).thenReturn(1);
-        when(vehicleMapper.selectById(1L)).thenReturn(testVehicle);
-        when(vehicleMapper.updateById(any())).thenReturn(1);
+        when(orderStatusMachine.processEvent(1L, OrderStatusMachine.OrderEvent.RETURN_VEHICLE)).thenReturn(true);
 
         // 执行测试
         boolean result = orderService.returnVehicle(1L);
 
         // 验证结果
         assertTrue(result);
-        verify(orderMapper, times(1)).updateById(any());
-        verify(vehicleMapper, times(1)).updateById(any());
+        verify(orderStatusMachine, times(1)).processEvent(1L, OrderStatusMachine.OrderEvent.RETURN_VEHICLE);
     }
 
     @Test
@@ -188,7 +189,7 @@ public class OrderServiceTest {
         assertThrows(Exception.class, () -> {
             orderService.returnVehicle(1L);
         });
-        
+
         verify(vehicleMapper, never()).updateById(any());
     }
 }
